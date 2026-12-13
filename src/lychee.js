@@ -39,7 +39,7 @@ export function lychee(parent, x, y, z, R, index = 0) {
   if (!rindCache[key]) {
     o = grid(
       parent,
-      crown ? '挂绿 · 发髻' : '挂绿荔枝',
+      crown ? '荔枝 · 发髻' : '从化荔枝',
       paint(crown ? 0.71 : 0.61),
       crown ? 320 : 112,
       crown ? 192 : 68,

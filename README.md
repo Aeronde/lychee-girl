@@ -1,4 +1,4 @@
-# 挂绿荔枝 · Three.js 互动手办
+# 从化荔枝 · Three.js 互动手办
 
 解压后双击 `dist/index.html` 即可离线查看。推荐使用开启硬件加速、支持 WebGL 2 的 Chrome 或 Edge。成品已经内嵌 Three.js、OrbitControls、样式、缩略图及角色生成代码。
 
@@ -56,7 +56,7 @@ Root
 | `src/app.js`、`src/viewer.css` | 相机、视角切换、操作面板、动画时钟、响应式布局 |
 | `src/shape.js` | 参数曲面、样条、扫掠、动态网格工具 |
 | `src/face.js`、`src/hair.js` | 面部、眼睑和眼睛材质、头发、发带、蝴蝶结 |
-| `src/lychee.js` | 荔枝表皮、挂绿条纹和披肩裂纹 |
+| `src/lychee.js` | 荔枝表皮、条纹纹理和披肩裂纹 |
 | `src/outfit.js`、`src/hand.js`、`src/basket.js` | 披肩和衣裤、鞋、手型与编织竹篮 |
 | `src/studio.js` | PBR 灯光、柔和阴影、环境光遮蔽、网格地面与底座 |
 | `src/views/` | 从角色模型渲染的四张视角按钮缩略图 |

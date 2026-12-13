@@ -338,7 +338,7 @@ export function character(root, contacts) {
   const basket = makeBasket(torso);
   const fruits = [];
   basket.traverse((o) => {
-    if (o.isMesh && o.name === '挂绿荔枝') fruits.push({ mesh: o, baseY: o.position.y });
+    if (o.isMesh && o.name === '从化荔枝') fruits.push({ mesh: o, baseY: o.position.y });
   });
   const arms = [makeArm(torso, -1), makeArm(torso, 1)];
   const legs = [makeLeg(torso, -1), makeLeg(torso, 1)];

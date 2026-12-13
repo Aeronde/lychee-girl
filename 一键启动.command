@@ -22,7 +22,7 @@ open_offline() {
 }
 
 echo "========================================"
-echo "  挂绿荔枝 · 3D 互动展示 一键启动"
+echo "  从化荔枝 · 3D 互动展示 一键启动"
 echo "========================================"
 
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
