@@ -1,4 +1,4 @@
-import { pi, tau, sin, cos, max, min, mix, smooth, clamp, V, group } from './shape.js';
+import { T, pi, sin, cos, max, min, mix, smooth, clamp, V, group } from './shape.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { studio, pedestal } from './studio.js';
 import { character } from './rig.js';
@@ -11,10 +11,19 @@ const D = 18.36,
   polar = pi / 2 - 0.087,
   SPIN_BASE = -1.315;
 
+const HEAD_PARTS = new Set(['挂绿 · 发髻', '齐耳短发', '灰绿布发带', '布带卷边', '蝴蝶结']);
+const LINES = {
+  head: ['头顶这颗是增城挂绿哦～', '嘿嘿，摸摸头好舒服～', '别揉乱我的蝴蝶结啦～'],
+  face: ['呀，脸蛋痒痒的～', '眨眨眼，你好呀！', '脸蛋可捏不得呀～'],
+  basket: ['尝一颗新鲜挂绿吗？', '红壳挂绿线，清甜脆爽！', '刚摘下的荔枝，送你一颗～'],
+  body: ['嘿咻！站得可稳啦～', '这件荔枝纹披肩好看吗？', '轻点戳，差点笑出声啦～'],
+  combo: ['好痒好痒，别再戳啦～', '哈哈，给你挑最大的一颗！', '这么喜欢我嘛，再来摸摸～']
+};
+
 function start() {
   const { scene, camera, size, draw } = studio(canvas);
   const root = group(scene, 'Root');
-  const { pose } = character(root, pedestal(root));
+  const { pose, trigger, head, torso } = character(root, pedestal(root));
   const controls = new OrbitControls(camera, canvas);
   Object.assign(controls, {
     minDistance: 5.72,
@@ -39,8 +48,9 @@ function start() {
   const headerEl = $('header'),
     controlsEl = $('#controls'),
     viewsEl = $('#views'),
-    motionEl = $('#motion'),
-    hintEl = $('.hint');
+    hintEl = $('.hint'),
+    bubbleEl = $('#bubble'),
+    studioEl = $('#studio');
   let W = 1,
     HH = 1,
     px = 1,
@@ -75,13 +85,8 @@ function start() {
     } else {
       const cs = getComputedStyle(controlsEl);
       const controlsTop = HH - (parseFloat(cs.bottom) || 0) - controlsEl.offsetHeight;
-      const free =
-        W -
-        (parseFloat(cs.left) || 0) -
-        (parseFloat(cs.right) || 0) -
-        viewsEl.offsetWidth -
-        motionEl.offsetWidth -
-        20;
+      const sideSpace = (parseFloat(cs.left) || 0) + viewsEl.offsetWidth + 12;
+      const free = W - 2 * sideSpace;
       const available = max(1, min(bottom - top, free * 1.78));
       if (available < bottom - top) {
         const delta = bottom - top - available;
@@ -125,19 +130,11 @@ function start() {
     auto = $('#auto'),
     spinSlider = $('#spin-speed'),
     spinReadout = $('#spin-readout'),
-    idle = $('#idle'),
-    walk = $('#walk'),
-    slider = $('#speed'),
-    readout = $('#readout'),
     immerseBtn = $('#immerse'),
     exitImmerse = $('#exit-immerse'),
     sheetToggle = $('#sheet-toggle'),
     expand = $('#expand');
   let flight = null,
-    walking = false,
-    amount = 0,
-    speed = 1,
-    phase = 0,
     time = 0,
     nextBlink = 3.71,
     blinkStart = -1;
@@ -198,7 +195,6 @@ function start() {
   });
   for (const b of buttons) b.addEventListener('click', () => aim(+b.dataset.yaw, polar, D, HOME, b));
   $('#reset').onclick = () => aim(0, polar, D, HOME, buttons[0]);
-  canvas.addEventListener('dblclick', () => aim(0, polar, D, HOME, buttons[0]));
   auto.onclick = () => spin(!controls.autoRotate);
   function updateSpinSpeed() {
     const spinSpeed = +spinSlider.value;
@@ -211,23 +207,168 @@ function start() {
   }
   updateSpinSpeed();
   spinSlider.oninput = updateSpinSpeed;
-  function mode(on) {
-    if (on && !walking && amount < 0.01) phase = 0.162;
-    walking = on;
-    idle.setAttribute('aria-pressed', String(!on));
-    walk.setAttribute('aria-pressed', String(on));
+
+  // Touch / click character interaction (raycast + speech bubble + ripple).
+  const raycaster = new T.Raycaster(),
+    pointerNDC = new T.Vector2(),
+    headAnchor = V(),
+    hitLocal = V();
+  const lastQuote = {};
+  let bubbleTimer = 0,
+    bubbleVisible = false,
+    recentTaps = [],
+    lastComboTime = -10;
+
+  function hitCharacter(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointerNDC.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObject(torso, true);
+    return hits.length ? hits[0] : null;
   }
-  idle.onclick = () => mode(false);
-  walk.onclick = () => mode(true);
-  function updateSpeed() {
-    speed = +slider.value;
-    const value = speed.toFixed(1) + '×';
-    readout.textContent = value;
-    slider.setAttribute('aria-valuetext', speed.toFixed(1) + ' 倍');
-    slider.style.setProperty('--fill', (100 * (speed - 0.5)) / 1.5 + '%');
+
+  function classifyHit(obj) {
+    let cur = obj,
+      inHead = false;
+    while (cur && cur !== torso) {
+      if (cur.name === 'Basket') return 'basket';
+      if (HEAD_PARTS.has(cur.name)) return 'head';
+      if (cur.name === 'Head') inHead = true;
+      cur = cur.parent;
+    }
+    return inHead ? 'face' : 'body';
   }
-  updateSpeed();
-  slider.oninput = updateSpeed;
+
+  function pickLine(zone) {
+    const list = LINES[zone] || LINES.body;
+    let idx = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && idx === lastQuote[zone]) idx = (idx + 1) % list.length;
+    lastQuote[zone] = idx;
+    return list[idx];
+  }
+
+  function updateBubblePosition() {
+    if (!bubbleVisible) return;
+    headAnchor.set(0, 5.56, -0.05);
+    head.part.localToWorld(headAnchor);
+    headAnchor.project(camera);
+    const sx = (headAnchor.x * 0.5 + 0.5) * W;
+    const sy = (-headAnchor.y * 0.5 + 0.5) * HH;
+    const bw = bubbleEl.offsetWidth || 168;
+    const bh = bubbleEl.offsetHeight || 38;
+    const minTop = immersive
+      ? max(14, (parseFloat(getComputedStyle(exitImmerse).top) || 14) + 2)
+      : (parseFloat(getComputedStyle(headerEl).top) || 14) + headerEl.offsetHeight + 8;
+    const x = clamp(sx, bw * 0.5 + 14, W - bw * 0.5 - 14);
+    const y = clamp(sy - 10, minTop + bh, HH - 36);
+    bubbleEl.style.left = x + 'px';
+    bubbleEl.style.top = y + 'px';
+  }
+
+  function showBubble(text) {
+    clearTimeout(bubbleTimer);
+    bubbleEl.textContent = text;
+    bubbleVisible = true;
+    bubbleEl.classList.remove('pop');
+    void bubbleEl.offsetWidth;
+    bubbleEl.classList.add('visible', 'pop');
+    updateBubblePosition();
+    bubbleTimer = setTimeout(() => {
+      bubbleVisible = false;
+      bubbleEl.classList.remove('visible', 'pop');
+    }, 2200);
+  }
+
+  function spawnRipple(clientX, clientY, zone) {
+    if (reduceMotion) return;
+    const ring = document.createElement('span');
+    ring.className = 'touch-ripple' + (zone === 'head' || zone === 'basket' ? ' green' : '');
+    ring.style.left = clientX + 'px';
+    ring.style.top = clientY + 'px';
+    studioEl.append(ring);
+    ring.addEventListener('animationend', () => ring.remove(), { once: true });
+    setTimeout(() => ring.remove(), 600);
+  }
+
+  const activePointers = new Set();
+  let tapInfo = null,
+    lastHoverCheck = 0;
+
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      activePointers.add(e.pointerId);
+      if (activePointers.size > 1) {
+        if (tapInfo) tapInfo.multi = true;
+        return;
+      }
+      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      tapInfo = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        at: performance.now(),
+        moved: false,
+        multi: false,
+        wasAuto: controls.autoRotate
+      };
+    },
+    true
+  );
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (tapInfo && e.pointerId === tapInfo.id) {
+      if (Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y) > 7) tapInfo.moved = true;
+      return;
+    }
+    if (e.pointerType === 'mouse' && activePointers.size === 0) {
+      const now = performance.now();
+      if (now - lastHoverCheck > 65) {
+        lastHoverCheck = now;
+        canvas.classList.toggle('touchable', Boolean(hitCharacter(e.clientX, e.clientY)));
+      }
+    }
+  });
+
+  function clearPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (tapInfo && e.pointerId === tapInfo.id) tapInfo = null;
+  }
+
+  canvas.addEventListener('pointerup', (e) => {
+    activePointers.delete(e.pointerId);
+    if (!tapInfo || e.pointerId !== tapInfo.id) return;
+    const info = tapInfo;
+    tapInfo = null;
+    if (info.moved || info.multi || performance.now() - info.at > 360) return;
+    const hit = hitCharacter(e.clientX, e.clientY);
+    if (!hit) return;
+    if (info.wasAuto && !controls.autoRotate) spin(true);
+    let zone = classifyHit(hit.object);
+    const nowSec = performance.now() * 0.001;
+    recentTaps = recentTaps.filter((t) => nowSec - t < 1.6);
+    recentTaps.push(nowSec);
+    if (recentTaps.length >= 3 && nowSec - lastComboTime > 2.2) {
+      zone = 'combo';
+      recentTaps = [];
+      lastComboTime = nowSec;
+    }
+    hitLocal.copy(hit.point);
+    torso.worldToLocal(hitLocal);
+    trigger(zone, hitLocal.x, time);
+    spawnRipple(e.clientX, e.clientY, zone);
+    showBubble(pickLine(zone));
+  });
+
+  canvas.addEventListener('pointercancel', clearPointer);
+  canvas.addEventListener('pointerleave', () => canvas.classList.remove('touchable'));
+  canvas.addEventListener('dblclick', (e) => {
+    if (!hitCharacter(e.clientX, e.clientY)) aim(0, polar, D, HOME, buttons[0]);
+  });
 
   let toastTimer = 0;
   function notice(msg) {
@@ -333,8 +474,6 @@ function start() {
         link.href = url;
         link.download =
           '挂绿荔枝-' +
-          (walking ? '走路' : '待机') +
-          '-' +
           new Date()
             .toISOString()
             .slice(0, 19)
@@ -361,8 +500,7 @@ function start() {
       a = controls.getAzimuthalAngle(),
       p = controls.getPolarAngle(),
       d = controls.getDistance();
-    if (k === ' ') mode(!walking);
-    else if (k === 'Home') aim(0, polar, D, HOME, buttons[0]);
+    if (k === 'Home') aim(0, polar, D, HOME, buttons[0]);
     else if (k.startsWith('Arrow')) {
       const rot = (k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0) * 0.262,
         tilt = (k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0) * 0.173;
@@ -426,16 +564,15 @@ function start() {
     controls.update(dt);
     viewState();
     document.body.classList.toggle('inspection', controls.getDistance() < D * 0.821);
-    amount = clamp(amount + ((walking ? 1 : -1) * dt) / 0.49);
-    phase = (phase + dt * tau * 0.858 * speed * smooth(0, 0.4, amount)) % tau;
     if (time >= nextBlink) {
       blinkStart = time;
       nextBlink = time + 3.22 + Math.random() * 3.53;
     }
     const bt = time - blinkStart;
     const shut = bt < 0.245 ? smooth(0, 0.092, bt) * (1 - smooth(0.123, 0.245, bt)) : 0;
-    pose(smooth(0, 1, amount), phase, time, shut);
+    pose(time, shut);
     draw();
+    updateBubblePosition();
   }
   document.addEventListener('visibilitychange', () => {
     last = 0;

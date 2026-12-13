@@ -18,7 +18,7 @@
     <main id="studio" aria-label="挂绿荔枝 3D 手办展示">
       <canvas
         id="art"
-        aria-label="拖动旋转角色，滚轮或双指缩放，右键拖动平移。方向键调整视角，空格切换动作。"
+        aria-label="拖动旋转角色，滚轮或双指缩放，右键拖动平移，点击或轻触角色可互动。方向键调整视角，Home 恢复正面，Esc 退出沉浸模式。"
         tabindex="0"
       ></canvas>
       <div id="loading" role="status"><span></span>正在载入模型</div>
@@ -158,7 +158,7 @@
           class="sheet-handle"
           id="sheet-toggle"
           aria-expanded="true"
-          aria-controls="views motion"
+          aria-controls="views"
           aria-label="收起控制面板"
         >
           <i class="grip" aria-hidden="true"></i>
@@ -222,30 +222,6 @@
             </div>
           </div>
         </section>
-        <section id="motion" class="glass panel" aria-label="动画">
-          <div class="modes" role="group" aria-label="动作切换">
-            <button class="mode" id="idle" aria-pressed="true">
-              <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="4.35" r="2.1" />
-                <path
-                  d="M6.85 14.55V10.9A2.45 2.45 0 0 1 9.3 8.45h5.4a2.45 2.45 0 0 1 2.45 2.45v3.65M9.52 12.1v9.45M14.48 12.1v9.45"
-                /></svg
-              >待机
-            </button>
-            <button class="mode" id="walk" aria-pressed="false">
-              <svg viewBox="0 0 24 24">
-                <circle cx="14.25" cy="4" r="2.06" />
-                <path
-                  d="m6 12 1-3.4 4-1.25 2.58 1.38 2.22 3.52 3.2.78M12.1 8.05l-1.72 6.1 4.14 2.75 1.15 4.79M10.65 13.6 8.48 19.6 4.4 21"
-                /></svg
-              >走路
-            </button>
-          </div>
-          <div class="speed">
-            <div><label for="speed">步行速度</label><output for="speed" id="readout">1.0×</output></div>
-            <input type="range" id="speed" aria-label="步行速度" min=".5" max="2" value="1" step=".1" />
-          </div>
-        </section>
       </div>
       <div class="hint" aria-hidden="true">
         <svg viewBox="0 0 24 24">
@@ -258,7 +234,13 @@
           <rect x="5" y="2.2" width="14" height="19.6" rx="7" />
           <path d="M12 6v4" /></svg
         ><span class="hint-mouse">滚轮缩放</span><span class="hint-touch">双指缩放</span>
+        <i></i>
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3v3m0 12v3M3 12h3m12 0h3M6.2 6.2l2.1 2.1m7.4 7.4 2.1 2.1m0-11.6-2.1 2.1m-7.4 7.4-2.1 2.1" />
+          <circle cx="12" cy="12" r="2.6" /></svg
+        ><span class="hint-mouse">点击互动</span><span class="hint-touch">轻触互动</span>
       </div>
+      <div id="bubble" role="status" aria-live="polite"></div>
       <div id="notice" role="status" aria-live="polite"></div>
     </main>
     <script type="module" src="./src/app.js"></script>

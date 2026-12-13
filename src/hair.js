@@ -218,6 +218,7 @@ function bow(p) {
   }
   let knot = ball(k, '结心', '#92b394', 0, 0, 0.062, 0.101, 0.11, 0.082, 40);
   knot.rotation.z = 0.31;
+  return k;
 }
 
 export function makeHair(p) {
@@ -323,7 +324,8 @@ export function makeHair(p) {
     );
   }
   headband(p);
-  bow(p);
+  const bowGroup = bow(p);
   const bun = lychee(p, 0, 4.889, -0.146, 0.505, 0);
   bun.rotation.z = -0.147;
+  return { bun, bow: bowGroup };
 }
