@@ -108,7 +108,9 @@ uniform sampler2D beauty,aoMap;
   linearDepth +
   `
 void main(){
- vec4 tex=texture2D(beauty,st);vec3 col=tex.rgb;
+ vec4 tex=texture2D(beauty,st);
+ float alpha=tex.a;
+ vec3 col=alpha>.001?tex.rgb/alpha:vec3(0.);
  float d=dist(st),ao=0.;
  if(d<farD-.1){
   float w=0.;
@@ -121,9 +123,9 @@ void main(){
   col*=exp(-vec3(2.15,2.46,2.68)*ao);
   vec3 hot=max(col-.735,vec3(0.));col=min(col,vec3(.735))+.264*(1.-exp(-hot/.287));
  }
- gl_FragColor=vec4(max(vec3(0.),col),tex.a);
+ gl_FragColor=vec4(max(vec3(0.),col),alpha);
  #include <colorspace_fragment>
- gl_FragColor.rgb+=(noise(gl_FragCoord.xy)-.5)*.003;
+ gl_FragColor.rgb=(gl_FragColor.rgb+(noise(gl_FragCoord.xy)-.5)*.003)*alpha;
 }`;
 
 function post(renderer, scene, camera) {

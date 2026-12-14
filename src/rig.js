@@ -374,9 +374,9 @@ export function character(root, contacts) {
     return cur;
   }
 
-  const pose = (time = 0, shut = 0) => {
-    const breath = sin(time * 1.796);
-    const r = sampleReaction(time);
+  const pose = (time = 0, shut = 0, override = null) => {
+    const breath = override ? 0 : sin(time * 1.796);
+    const r = override ? { ...zeroChannels(), ...override } : sampleReaction(time);
     torso.position.x = 0;
     torso.position.y = hipCenter.y + 0.012 * breath + r.torsoY;
     torso.position.z = 0;

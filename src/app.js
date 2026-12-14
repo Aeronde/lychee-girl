@@ -2,6 +2,13 @@ import { T, pi, sin, cos, max, min, mix, smooth, clamp, V, group } from './shape
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { studio, pedestal } from './studio.js';
 import { character } from './rig.js';
+import {
+  POSTER_STYLES,
+  isPublicHttpUrl,
+  getInitialShareUrl,
+  saveShareUrl,
+  renderSharePoster
+} from './share.js';
 
 const $ = (s) => document.querySelector(s),
   canvas = $('#art');
@@ -21,9 +28,11 @@ const LINES = {
 };
 
 function start() {
-  const { scene, camera, size, draw } = studio(canvas);
+  const { scene, camera, bg, size, draw } = studio(canvas);
   const root = group(scene, 'Root');
-  const { pose, trigger, head, torso } = character(root, pedestal(root));
+  const contacts = pedestal(root);
+  const baseMesh = root.getObjectByName('Base');
+  const { pose, trigger, head, torso } = character(root, contacts);
   const controls = new OrbitControls(camera, canvas);
   Object.assign(controls, {
     minDistance: 5.72,
@@ -489,12 +498,194 @@ function start() {
       notice('当前浏览器无法保存，请更换浏览器重试');
     }
   };
-  addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && immersive) {
-      setImmersive(false);
-      event.preventDefault();
+  // Share poster modal (4 distinct IP character cards + scannable QR code).
+  const shareModal = $('#share-modal'),
+    sharePreview = $('#share-preview'),
+    shareMeta = $('#share-meta'),
+    shareLinkBox = $('#share-link-box'),
+    shareUrlInput = $('#share-url'),
+    shareApply = $('#share-apply'),
+    shareNext = $('#share-next'),
+    shareSave = $('#share-save'),
+    shareNative = $('#share-native'),
+    shareClose = $('#share-close');
+  let shareOpen = false,
+    nextShareStyle = 0,
+    currentShareStyle = 0,
+    shareUrl = getInitialShareUrl(),
+    shareBlob = null,
+    shareBlobUrl = '',
+    shareStyleObj = POSTER_STYLES[0];
+
+  function captureCutout(style, capW, capH, onReady) {
+    const savedPos = camera.position.clone(),
+      savedQuat = camera.quaternion.clone(),
+      savedFov = camera.fov,
+      savedAspect = camera.aspect,
+      savedBg = bg.visible,
+      savedBase = baseMesh ? baseMesh.visible : true,
+      savedW = W * px,
+      savedH = HH * px;
+    try {
+      bg.visible = false;
+      if (baseMesh) baseMesh.visible = style.showBase;
+      pose(0, 0, style.pose);
+      size(capW, capH);
+      camera.clearViewOffset();
+      camera.fov = style.camera.fov;
+      camera.aspect = capW / capH;
+      const target = V(0, style.camera.targetY, 0);
+      camera.position
+        .setFromSphericalCoords(style.camera.distance, style.camera.polar, style.camera.yaw)
+        .add(target);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+      draw();
+      onReady(canvas);
+    } finally {
+      bg.visible = savedBg;
+      if (baseMesh) baseMesh.visible = savedBase;
+      camera.position.copy(savedPos);
+      camera.quaternion.copy(savedQuat);
+      camera.fov = savedFov;
+      camera.aspect = savedAspect;
+      size(savedW, savedH);
+      applyFraming();
+      pose(time, 0);
+      draw();
+    }
+  }
+
+  function buildSharePoster(styleIndex) {
+    try {
+      currentShareStyle = styleIndex;
+      const { canvas: poster, style } = renderSharePoster({
+        styleIndex,
+        url: shareUrl,
+        captureCutout
+      });
+      shareStyleObj = style;
+      shareMeta.textContent = `${style.code} / 0${POSTER_STYLES.length} · ${style.name}`;
+      poster.toBlob((blob) => {
+        if (!blob) return notice('海报生成失败，请重试');
+        shareBlob = blob;
+        if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
+        shareBlobUrl = URL.createObjectURL(blob);
+        sharePreview.src = shareBlobUrl;
+        let canNative = false;
+        if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+          try {
+            const testFile = new File([blob], `从化荔枝-${style.name}.png`, { type: 'image/png' });
+            canNative = navigator.canShare({ files: [testFile] });
+          } catch {}
+        }
+        shareNative.hidden = !canNative;
+      }, 'image/png');
+    } catch (err) {
+      console.error(err);
+      notice('当前环境无法生成分享海报');
+    }
+  }
+
+  function openShare() {
+    const idx = nextShareStyle;
+    nextShareStyle = (nextShareStyle + 1) % POSTER_STYLES.length;
+    const deployed = isPublicHttpUrl(location.href);
+    shareLinkBox.hidden = deployed;
+    if (!deployed) {
+      shareUrlInput.value = shareUrl === 'https://github.com/' ? '' : shareUrl;
+    }
+    buildSharePoster(idx);
+    shareOpen = true;
+    shareModal.classList.add('open');
+    shareModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeShare() {
+    if (!shareOpen) return;
+    shareOpen = false;
+    shareModal.classList.remove('open');
+    shareModal.setAttribute('aria-hidden', 'true');
+  }
+
+  function applyCustomShareUrl() {
+    let raw = shareUrlInput.value.trim();
+    if (!raw) {
+      saveShareUrl('');
+      shareUrl = getInitialShareUrl();
+      buildSharePoster(currentShareStyle);
+      notice('已恢复默认链接');
       return;
     }
+    if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+    try {
+      const parsed = new URL(raw);
+      shareUrl = parsed.href;
+      shareUrlInput.value = shareUrl;
+      saveShareUrl(shareUrl);
+      buildSharePoster(currentShareStyle);
+      notice('二维码链接已更新');
+    } catch {
+      notice('请输入有效的网址（如 https://xxx.github.io/项目/）');
+    }
+  }
+
+  $('#share').onclick = openShare;
+  shareClose.onclick = closeShare;
+  shareModal.addEventListener('click', (e) => {
+    if (e.target === shareModal) closeShare();
+  });
+  shareNext.onclick = () => {
+    const idx = nextShareStyle;
+    nextShareStyle = (nextShareStyle + 1) % POSTER_STYLES.length;
+    buildSharePoster(idx);
+  };
+  shareApply.onclick = applyCustomShareUrl;
+  shareUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyCustomShareUrl();
+    }
+  });
+  shareSave.onclick = () => {
+    if (!shareBlob || !shareBlobUrl) return notice('海报正在生成，请稍候');
+    const link = document.createElement('a');
+    link.href = shareBlobUrl;
+    link.download = `从化荔枝-分享海报-${shareStyleObj.name}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    notice(`已保存「${shareStyleObj.name}」海报`);
+  };
+  shareNative.onclick = async () => {
+    if (!shareBlob) return;
+    try {
+      const file = new File([shareBlob], `从化荔枝-分享海报-${shareStyleObj.name}.png`, {
+        type: 'image/png'
+      });
+      const payload = { title: '从化荔枝 · 3D 互动手办', files: [file] };
+      if (isPublicHttpUrl(shareUrl)) payload.url = shareUrl;
+      await navigator.share(payload);
+    } catch (err) {
+      if (err && err.name !== 'AbortError') notice('未能调用系统分享，请点击保存海报');
+    }
+  };
+
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (shareOpen) {
+        closeShare();
+        event.preventDefault();
+        return;
+      }
+      if (immersive) {
+        setImmersive(false);
+        event.preventDefault();
+        return;
+      }
+    }
+    if (shareOpen) return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('input,button')) return;
     const k = event.key,
       a = controls.getAzimuthalAngle(),

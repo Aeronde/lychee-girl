@@ -101,6 +101,14 @@
               <path d="M4 9.6a8.25 8.25 0 1 1 .4 6" />
             </svg>
           </button>
+          <button class="round glass" id="share" title="分享 IP 海报" aria-label="分享 IP 海报">
+            <svg viewBox="0 0 24 24">
+              <circle cx="18" cy="5.5" r="2.75" />
+              <circle cx="6" cy="12" r="2.75" />
+              <circle cx="18" cy="18.5" r="2.75" />
+              <path d="M8.5 10.65 15.5 6.85M8.5 13.35l7 3.8" />
+            </svg>
+          </button>
           <button class="round glass" id="capture" title="保存当前画面" aria-label="保存当前画面">
             <svg viewBox="0 0 24 24">
               <path
@@ -241,6 +249,57 @@
         ><span class="hint-mouse">点击互动</span><span class="hint-touch">轻触互动</span>
       </div>
       <div id="bubble" role="status" aria-live="polite"></div>
+      <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title" aria-hidden="true">
+        <div class="share-card glass">
+          <div class="share-head">
+            <div>
+              <h2 id="share-title">分享 IP 海报</h2>
+              <span id="share-meta">01 / 04 · 元气献果</span>
+            </div>
+            <button class="share-close" id="share-close" title="关闭" aria-label="关闭分享窗口">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <div class="share-stage">
+            <img id="share-preview" alt="从化荔枝分享海报预览" />
+          </div>
+          <p class="share-tip">右下角二维码可扫码访问网页 · 手机端也可长按图片保存</p>
+          <div class="share-link" id="share-link-box" hidden>
+            <label for="share-url">本地预览中，可填入 GitHub Pages 网址更新二维码：</label>
+            <div>
+              <input
+                type="url"
+                id="share-url"
+                placeholder="https://你的用户名.github.io/仓库名/"
+                autocomplete="url"
+              />
+              <button type="button" id="share-apply">更新</button>
+            </div>
+          </div>
+          <div class="share-actions">
+            <button type="button" class="share-btn" id="share-next">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" />
+              </svg>
+              换一张
+            </button>
+            <button type="button" class="share-btn" id="share-native" hidden>
+              <svg viewBox="0 0 24 24">
+                <path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+              </svg>
+              分享好友
+            </button>
+            <button type="button" class="share-btn primary" id="share-save">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 4v11m0 0-4-4m4 4 4-4M5 18h14" />
+              </svg>
+              保存海报
+            </button>
+          </div>
+        </div>
+      </div>
       <div id="notice" role="status" aria-live="polite"></div>
     </main>
     <script type="module" src="./src/app.js"></script>
