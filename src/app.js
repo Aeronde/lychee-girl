@@ -506,7 +506,17 @@ function start() {
     shareUrl = getInitialShareUrl(),
     shareBlob = null,
     shareBlobUrl = '',
+    shareFileName = '从化荔枝-分享海报.png',
+    shareIsSnapshot = false,
     shareStyleObj = POSTER_STYLES[0];
+
+  function pulseLongPressHint() {
+    shareTip.classList.remove('pulse');
+    sharePreview.classList.remove('pulse');
+    void shareTip.offsetWidth;
+    shareTip.classList.add('pulse');
+    sharePreview.classList.add('pulse');
+  }
 
   $('#capture').onclick = () => {
     try {
@@ -514,6 +524,14 @@ function start() {
       if (wechat) {
         // WeChat WebView blocks <a download>; show data-URL preview for native long-press save/forward.
         const dataUrl = canvas.toDataURL('image/png');
+        shareIsSnapshot = true;
+        shareFileName =
+          '从化荔枝-' +
+          new Date()
+            .toISOString()
+            .slice(0, 19)
+            .replace(/[^0-9]/g, '') +
+          '.png';
         shareTitle.textContent = '当前 3D 画面';
         shareMeta.textContent = '高清截图 · 长按转发或保存';
         sharePreview.classList.add('snapshot');
@@ -521,8 +539,14 @@ function start() {
         shareLinkBox.hidden = true;
         shareTipText.textContent = '长按下方图片，直接发送给微信好友或保存至相册';
         shareTip.classList.add('wx-tip');
-        shareSave.hidden = true;
+        shareSave.hidden = false;
         shareNative.hidden = true;
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          shareBlob = blob;
+          if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
+          shareBlobUrl = URL.createObjectURL(blob);
+        }, 'image/png');
         shareOpen = true;
         shareModal.classList.add('open');
         shareModal.setAttribute('aria-hidden', 'false');
@@ -600,6 +624,8 @@ function start() {
         captureCutout
       });
       shareStyleObj = style;
+      shareIsSnapshot = false;
+      shareFileName = `从化荔枝-分享海报-${style.name}.png`;
       shareTitle.textContent = '分享 IP 海报';
       shareMeta.textContent = `${style.code} / 0${POSTER_STYLES.length} · ${style.name}`;
       sharePreview.classList.remove('snapshot');
@@ -609,14 +635,13 @@ function start() {
       if (wechat) {
         shareTipText.textContent = '长按下方海报，直接发送给微信好友或保存发朋友圈';
         shareTip.classList.add('wx-tip');
-        shareSave.hidden = true;
         shareNative.hidden = true;
-        return;
+      } else {
+        shareTipText.textContent = coarse
+          ? '长按下方海报直接转发或保存 · 右下角支持微信扫一扫'
+          : '手机端长按海报直接转发微信 · 电脑端可点击保存图片';
+        shareTip.classList.toggle('wx-tip', coarse);
       }
-      shareTipText.textContent = coarse
-        ? '长按下方海报直接转发或保存 · 右下角支持微信扫一扫'
-        : '手机端长按海报直接转发微信 · 电脑端可点击保存海报';
-      shareTip.classList.toggle('wx-tip', coarse);
       shareSave.hidden = false;
       poster.toBlob((blob) => {
         if (!blob) return notice('海报生成失败，请重试');
@@ -624,9 +649,9 @@ function start() {
         if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
         shareBlobUrl = URL.createObjectURL(blob);
         let canNative = false;
-        if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+        if (!wechat && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
           try {
-            const testFile = new File([blob], `从化荔枝-${style.name}.png`, { type: 'image/png' });
+            const testFile = new File([blob], shareFileName, { type: 'image/png' });
             canNative = navigator.canShare({ files: [testFile] });
           } catch {}
         }
@@ -710,26 +735,43 @@ function start() {
     }
   });
   shareSave.onclick = () => {
-    if (!shareBlob || !shareBlobUrl) return notice('海报正在生成，请稍候');
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    if (wechat && coarse) {
+      pulseLongPressHint();
+      notice(
+        shareIsSnapshot
+          ? '微信内请长按上方图片，点击「保存图片」存入相册'
+          : '微信内请长按上方海报，点击「保存图片」存入相册'
+      );
+      return;
+    }
+    const href = shareBlobUrl || sharePreview.src;
+    if (!href) return notice('图片正在生成，请稍候');
     const link = document.createElement('a');
-    link.href = shareBlobUrl;
-    link.download = `从化荔枝-分享海报-${shareStyleObj.name}.png`;
+    link.href = href;
+    link.download = shareFileName;
     document.body.append(link);
     link.click();
     link.remove();
-    notice(`已保存「${shareStyleObj.name}」海报，可发微信好友/朋友圈`);
+    notice(
+      wechat
+        ? '已触发保存图片，若未下载请右键或长按图片保存'
+        : shareIsSnapshot
+          ? '已保存当前画面图片'
+          : `已保存「${shareStyleObj.name}」图片，可发微信好友/朋友圈`
+    );
   };
   shareNative.onclick = async () => {
     if (!shareBlob) return;
     try {
-      const file = new File([shareBlob], `从化荔枝-分享海报-${shareStyleObj.name}.png`, {
+      const file = new File([shareBlob], shareFileName, {
         type: 'image/png'
       });
       const payload = { title: '从化荔枝 · 3D 互动手办', files: [file] };
       if (isPublicHttpUrl(shareUrl)) payload.url = shareUrl;
       await navigator.share(payload);
     } catch (err) {
-      if (err && err.name !== 'AbortError') notice('未能调用系统分享，请点击保存海报');
+      if (err && err.name !== 'AbortError') notice('未能调用系统分享，请点击保存图片');
     }
   };
 
