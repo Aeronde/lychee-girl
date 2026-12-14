@@ -485,12 +485,13 @@ function start() {
     }
   }
 
-  // Share poster modal (4 distinct IP character cards + WeChat adaptation + QR code).
+  // Share poster modal (4 distinct IP character cards + WeChat long-press forward + QR code).
   const shareModal = $('#share-modal'),
     shareTitle = $('#share-title'),
     sharePreview = $('#share-preview'),
     shareMeta = $('#share-meta'),
     shareTip = $('#share-tip'),
+    shareTipText = $('#share-tip-text'),
     shareLinkBox = $('#share-link-box'),
     shareUrlInput = $('#share-url'),
     shareApply = $('#share-apply'),
@@ -498,30 +499,14 @@ function start() {
     shareCopy = $('#share-copy'),
     shareSave = $('#share-save'),
     shareNative = $('#share-native'),
-    shareWx = $('#share-wx'),
-    shareClose = $('#share-close'),
-    wxGuide = $('#wx-guide');
+    shareClose = $('#share-close');
   let shareOpen = false,
-    wxGuideOpen = false,
     nextShareStyle = 0,
     currentShareStyle = 0,
     shareUrl = getInitialShareUrl(),
     shareBlob = null,
     shareBlobUrl = '',
     shareStyleObj = POSTER_STYLES[0];
-
-  function openWxGuide() {
-    wxGuideOpen = true;
-    wxGuide.classList.add('open');
-    wxGuide.setAttribute('aria-hidden', 'false');
-  }
-  function closeWxGuide() {
-    if (!wxGuideOpen) return;
-    wxGuideOpen = false;
-    wxGuide.classList.remove('open');
-    wxGuide.setAttribute('aria-hidden', 'true');
-  }
-  wxGuide.onclick = closeWxGuide;
 
   $('#capture').onclick = () => {
     try {
@@ -530,15 +515,14 @@ function start() {
         // WeChat WebView blocks <a download>; show data-URL preview for native long-press save/forward.
         const dataUrl = canvas.toDataURL('image/png');
         shareTitle.textContent = '当前 3D 画面';
-        shareMeta.textContent = '高清截图 · 长按保存或转发微信';
+        shareMeta.textContent = '高清截图 · 长按转发或保存';
         sharePreview.classList.add('snapshot');
         sharePreview.src = dataUrl;
         shareLinkBox.hidden = true;
-        shareTip.textContent = '长按上方图片 → 发送给微信好友或保存至相册';
+        shareTipText.textContent = '长按下方图片，直接发送给微信好友或保存至相册';
         shareTip.classList.add('wx-tip');
         shareSave.hidden = true;
         shareNative.hidden = true;
-        shareWx.hidden = false;
         shareOpen = true;
         shareModal.classList.add('open');
         shareModal.setAttribute('aria-hidden', 'false');
@@ -619,26 +603,26 @@ function start() {
       shareTitle.textContent = '分享 IP 海报';
       shareMeta.textContent = `${style.code} / 0${POSTER_STYLES.length} · ${style.name}`;
       sharePreview.classList.remove('snapshot');
+      // Use data URL on preview so native long-press ("发送给朋友 / 保存图片 / 识别二维码") works reliably in WeChat & mobile browsers.
+      sharePreview.src = poster.toDataURL('image/png');
+      const coarse = matchMedia('(pointer: coarse)').matches;
       if (wechat) {
-        // Use data URL inside WeChat so native long-press ("发送给朋友 / 保存图片 / 识别图中二维码") works on iOS & Android.
-        sharePreview.src = poster.toDataURL('image/png');
-        shareTip.textContent = '长按上方海报 → 发送给微信好友 / 保存发朋友圈';
+        shareTipText.textContent = '长按下方海报，直接发送给微信好友或保存发朋友圈';
         shareTip.classList.add('wx-tip');
         shareSave.hidden = true;
         shareNative.hidden = true;
-        shareWx.hidden = false;
         return;
       }
-      shareTip.textContent = '保存后可直接发微信好友或朋友圈 · 右下角支持微信扫一扫';
-      shareTip.classList.remove('wx-tip');
+      shareTipText.textContent = coarse
+        ? '长按下方海报直接转发或保存 · 右下角支持微信扫一扫'
+        : '手机端长按海报直接转发微信 · 电脑端可点击保存海报';
+      shareTip.classList.toggle('wx-tip', coarse);
       shareSave.hidden = false;
-      shareWx.hidden = true;
       poster.toBlob((blob) => {
         if (!blob) return notice('海报生成失败，请重试');
         shareBlob = blob;
         if (shareBlobUrl) URL.revokeObjectURL(shareBlobUrl);
         shareBlobUrl = URL.createObjectURL(blob);
-        sharePreview.src = shareBlobUrl;
         let canNative = false;
         if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
           try {
@@ -669,7 +653,6 @@ function start() {
   }
 
   function closeShare() {
-    closeWxGuide();
     if (!shareOpen) return;
     shareOpen = false;
     shareModal.classList.remove('open');
@@ -719,7 +702,6 @@ function start() {
     const ok = await copyText(shareUrl);
     notice(ok ? '链接已复制，可直接粘贴到微信发送' : '复制失败，请手动复制地址栏链接');
   };
-  shareWx.onclick = openWxGuide;
   shareApply.onclick = applyCustomShareUrl;
   shareUrlInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -753,11 +735,6 @@ function start() {
 
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-      if (wxGuideOpen) {
-        closeWxGuide();
-        event.preventDefault();
-        return;
-      }
       if (shareOpen) {
         closeShare();
         event.preventDefault();
@@ -769,7 +746,7 @@ function start() {
         return;
       }
     }
-    if (shareOpen || wxGuideOpen) return;
+    if (shareOpen) return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('input,button')) return;
     const k = event.key,
       a = controls.getAzimuthalAngle(),

@@ -632,20 +632,31 @@ input[type='range']::-moz-range-thumb {
   aspect-ratio: auto;
 }
 .share-tip {
-  margin: -2px 0 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: #f5ecdf;
+  border: 1px solid #e7d6c1;
+  color: #5b4333;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1.4;
+  text-align: center;
+}
+.share-tip svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
 }
 .share-tip.wx-tip {
-  margin: 0;
-  padding: 7px 12px;
-  border-radius: 12px;
-  background: #e9f7ef;
-  border: 1px solid #bce4cc;
-  color: #167a44;
-  font-weight: 600;
+  background: #e8f7ee;
+  border-color: #a9dfbe;
+  color: #147a42;
+  font-size: 13px;
 }
 .share-link[hidden],
 .share-btn[hidden] {
@@ -715,79 +726,6 @@ input[type='range']::-moz-range-thumb {
   background: #c44f3d;
   color: #fffdf9;
   box-shadow: 0 4px 12px -2px #8d2a193d;
-}
-.share-btn.wx {
-  background: #07c160;
-  color: #ffffff;
-  box-shadow: 0 4px 12px -2px #07c1604a;
-}
-#wx-guide {
-  position: fixed;
-  inset: 0;
-  z-index: 9;
-  background: rgba(24, 18, 14, 0.78);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-#wx-guide.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-.wx-arrow {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  right: max(18px, env(safe-area-inset-right));
-  width: 92px;
-  height: 92px;
-  color: #fff7ea;
-  stroke-width: 2.6;
-  stroke-dasharray: 8 6;
-}
-.wx-arrow path:last-child {
-  stroke-dasharray: none;
-}
-.wx-guide-card {
-  position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 104px);
-  right: max(18px, env(safe-area-inset-right));
-  left: max(18px, env(safe-area-inset-left));
-  max-width: 320px;
-  margin-left: auto;
-  padding: 18px 20px;
-  border-radius: 20px;
-  background: rgba(255, 252, 246, 0.96);
-  color: var(--ink);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-}
-.wx-guide-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #167a44;
-}
-.wx-guide-title b {
-  display: inline-block;
-  padding: 0 6px;
-  margin: 0 2px;
-  border-radius: 6px;
-  background: #e9f7ef;
-  letter-spacing: 1px;
-}
-.wx-guide-sub {
-  margin: 8px 0 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.wx-guide-hint {
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid #eadcc9;
-  font-size: 12.5px;
-  color: var(--muted);
-  line-height: 1.5;
 }
 #notice,
 #loading {
@@ -871,10 +809,6 @@ input[type='range']::-moz-range-thumb {
   .share-btn.primary:hover {
     background: #b24231;
     color: #fffdf9;
-  }
-  .share-btn.wx:hover {
-    background: #06ad56;
-    color: #ffffff;
   }
   .share-link button:hover {
     background: #647d57;
@@ -1244,6 +1178,7 @@ input[type='range']::-moz-range-thumb {
     grid-column: 2;
   }
   .share-tip {
+    justify-content: flex-start;
     text-align: left;
   }
   .share-actions {
@@ -1291,7 +1226,6 @@ input[type='range']::-moz-range-thumb {
   #exit-immerse,
   #bubble,
   #share-modal,
-  #wx-guide,
   .share-card,
   .brand,
   .hint,

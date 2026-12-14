@@ -274,10 +274,17 @@
               </svg>
             </button>
           </div>
+          <div class="share-tip" id="share-tip">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M9.35 11.25V4a1.68 1.68 0 0 0-3.35 0v10l-1.45-1.7c-1.75-1.97-4 .2-2.66 1.91l4.45 6a4.55 4.55 0 0 0 3.7 1.79h4.89A5.07 5.07 0 0 0 20 16.93V12a1.76 1.76 0 0 0-3.52 0v-.73a1.79 1.79 0 0 0-3.58 0v-1.18a1.78 1.78 0 0 0-3.55 0"
+              />
+            </svg>
+            <span id="share-tip-text">长按海报，直接发送给微信好友或保存发朋友圈</span>
+          </div>
           <div class="share-stage">
             <img id="share-preview" alt="从化荔枝分享海报预览" />
           </div>
-          <p class="share-tip" id="share-tip">保存后可直接发微信好友或朋友圈 · 右下角支持微信扫一扫</p>
           <div class="share-link" id="share-link-box" hidden>
             <label for="share-url">本地预览中，可填入 GitHub Pages 网址更新二维码：</label>
             <div>
@@ -310,13 +317,6 @@
               </svg>
               分享好友
             </button>
-            <button type="button" class="share-btn wx" id="share-wx" hidden>
-              <svg viewBox="0 0 24 24">
-                <path d="M9.5 4.5c-4.1 0-7.5 2.9-7.5 6.5 0 2 1.1 3.8 2.8 5L4 18.8l3.1-1.5c.8.2 1.6.3 2.4.3 4.1 0 7.5-2.9 7.5-6.5S13.6 4.5 9.5 4.5Z" />
-                <path d="M17 11.2c2.9.4 5 2.4 5 4.9 0 1.4-.7 2.7-1.9 3.6l.6 2.1-2.3-1.1c-.6.2-1.3.3-2 .3-2.4 0-4.4-1.2-5.2-3" />
-              </svg>
-              微信转发
-            </button>
             <button type="button" class="share-btn primary" id="share-save">
               <svg viewBox="0 0 24 24">
                 <path d="M12 4v11m0 0-4-4m4 4 4-4M5 18h14" />
@@ -324,17 +324,6 @@
               保存海报
             </button>
           </div>
-        </div>
-      </div>
-      <div id="wx-guide" role="dialog" aria-modal="true" aria-label="微信转发指引" aria-hidden="true">
-        <svg class="wx-arrow" viewBox="0 0 120 120" aria-hidden="true">
-          <path d="M22 104C58 96 86 68 96 18" />
-          <path d="M77 32 97 14l10 24" />
-        </svg>
-        <div class="wx-guide-card">
-          <p class="wx-guide-title">点击右上角 <b>···</b> 转发</p>
-          <p class="wx-guide-sub">选择「发送给朋友」或「分享到朋友圈」</p>
-          <p class="wx-guide-hint">或轻触任意处返回，长按海报图片直接发给微信好友</p>
         </div>
       </div>
       <div id="notice" role="status" aria-live="polite"></div>
