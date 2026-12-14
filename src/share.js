@@ -31,7 +31,7 @@ export const POSTER_STYLES = [
     footerBorder: 'rgba(217, 185, 148, 0.65)',
     sealBg: '#be4737',
     sealFg: '#fff8ee',
-    qrFg: '#3a2419',
+    qrFg: '#241610',
     motif: 'orchard',
     camera: { yaw: 0.16, polar: pi / 2 - 0.11, distance: 16.8, targetY: 2.55, fov: 22.5 },
     showBase: true,
@@ -67,7 +67,7 @@ export const POSTER_STYLES = [
     footerBorder: 'rgba(255, 224, 182, 0.32)',
     sealBg: '#f6d8a6',
     sealFg: '#8d2b26',
-    qrFg: '#4c1e19',
+    qrFg: '#2c1310',
     motif: 'crimson',
     camera: { yaw: 0.56, polar: pi / 2 - 0.06, distance: 14.3, targetY: 2.94, fov: 22.2 },
     showBase: false,
@@ -104,7 +104,7 @@ export const POSTER_STYLES = [
     footerBorder: 'rgba(154, 183, 139, 0.58)',
     sealBg: '#c04b3b',
     sealFg: '#fff8ef',
-    qrFg: '#283823',
+    qrFg: '#1b2917',
     motif: 'leaf',
     camera: { yaw: -0.46, polar: pi / 2 - 0.1, distance: 16.4, targetY: 2.6, fov: 22.0 },
     showBase: true,
@@ -141,7 +141,7 @@ export const POSTER_STYLES = [
     footerBorder: 'rgba(198, 169, 136, 0.62)',
     sealBg: '#b44334',
     sealFg: '#fff8ef',
-    qrFg: '#352218',
+    qrFg: '#231610',
     motif: 'moon',
     camera: { yaw: -0.22, polar: pi / 2 - 0.02, distance: 17.0, targetY: 2.7, fov: 23.0 },
     showBase: true,
@@ -164,6 +164,32 @@ export const POSTER_STYLES = [
     }
   }
 ];
+
+export function isWeChat() {
+  return typeof navigator !== 'undefined' && /MicroMessenger/i.test(navigator.userAgent);
+}
+
+export async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+  document.body.append(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {}
+  ta.remove();
+  return ok;
+}
 
 export function isPublicHttpUrl(url) {
   try {
@@ -456,7 +482,7 @@ export function renderSharePoster({ styleIndex, url, captureCutout }) {
   ctx.textBaseline = 'middle';
   ctx.fillText(`「${style.name}」限定分享卡`, cardX + 82, cardY + 62);
 
-  const maxTextW = cardW - 210 - 84;
+  const maxTextW = cardW - 220 - 84;
   ctx.fillStyle = style.ink;
   ctx.font = '700 36px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.textBaseline = 'top';
@@ -473,29 +499,30 @@ export function renderSharePoster({ styleIndex, url, captureCutout }) {
     ctx.globalAlpha = 1;
   }
 
-  // Bottom-right QR code card (pure white background for reliable scanning)
-  const qrCardSize = 210;
-  const qrCardX = cardX + cardW - qrCardSize - 24;
-  const qrCardY = cardY + (cardH - qrCardSize) * 0.5;
-  roundRect(ctx, qrCardX, qrCardY, qrCardSize, qrCardSize, 18);
+  // Bottom-right QR code card (pure white + high contrast for instant WeChat long-press & scan)
+  const qrCardW = 220,
+    qrCardH = 224;
+  const qrCardX = cardX + cardW - qrCardW - 20;
+  const qrCardY = cardY + (cardH - qrCardH) * 0.5;
+  roundRect(ctx, qrCardX, qrCardY, qrCardW, qrCardH, 18);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.strokeStyle = 'rgba(92, 62, 38, 0.14)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const qrDrawSize = 166;
-  drawQR(ctx, url, qrCardX + (qrCardSize - qrDrawSize) * 0.5, qrCardY + 10, qrDrawSize, {
+  const qrDrawSize = 180;
+  drawQR(ctx, url, qrCardX + (qrCardW - qrDrawSize) * 0.5, qrCardY + 9, qrDrawSize, {
     fg: style.qrFg,
     bg: '#ffffff',
     quiet: 2
   });
 
-  ctx.fillStyle = '#5a4335';
-  ctx.font = '600 17px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#4e392c';
+  ctx.font = '600 16.5px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('扫码体验 3D 互动', qrCardX + qrCardSize * 0.5, qrCardY + qrCardSize - 17);
+  ctx.fillText('微信扫码 · 体验 3D 互动', qrCardX + qrCardW * 0.5, qrCardY + qrCardH - 16);
   ctx.restore();
 
   return { canvas: poster, style };

@@ -4,6 +4,8 @@ import { studio, pedestal } from './studio.js';
 import { character } from './rig.js';
 import {
   POSTER_STYLES,
+  isWeChat,
+  copyText,
   isPublicHttpUrl,
   getInitialShareUrl,
   saveShareUrl,
@@ -473,9 +475,75 @@ function start() {
   };
   if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen)
     expand.style.display = 'none';
+  const wechat = isWeChat();
+  document.body.classList.toggle('wechat', wechat);
+  if (isPublicHttpUrl(location.href)) {
+    const absCover = new URL('./share-cover.jpg', location.href).href;
+    for (const sel of ['meta[property="og:image"]', 'meta[itemprop="image"]']) {
+      const m = $(sel);
+      if (m) m.setAttribute('content', absCover);
+    }
+  }
+
+  // Share poster modal (4 distinct IP character cards + WeChat adaptation + QR code).
+  const shareModal = $('#share-modal'),
+    shareTitle = $('#share-title'),
+    sharePreview = $('#share-preview'),
+    shareMeta = $('#share-meta'),
+    shareTip = $('#share-tip'),
+    shareLinkBox = $('#share-link-box'),
+    shareUrlInput = $('#share-url'),
+    shareApply = $('#share-apply'),
+    shareNext = $('#share-next'),
+    shareCopy = $('#share-copy'),
+    shareSave = $('#share-save'),
+    shareNative = $('#share-native'),
+    shareWx = $('#share-wx'),
+    shareClose = $('#share-close'),
+    wxGuide = $('#wx-guide');
+  let shareOpen = false,
+    wxGuideOpen = false,
+    nextShareStyle = 0,
+    currentShareStyle = 0,
+    shareUrl = getInitialShareUrl(),
+    shareBlob = null,
+    shareBlobUrl = '',
+    shareStyleObj = POSTER_STYLES[0];
+
+  function openWxGuide() {
+    wxGuideOpen = true;
+    wxGuide.classList.add('open');
+    wxGuide.setAttribute('aria-hidden', 'false');
+  }
+  function closeWxGuide() {
+    if (!wxGuideOpen) return;
+    wxGuideOpen = false;
+    wxGuide.classList.remove('open');
+    wxGuide.setAttribute('aria-hidden', 'true');
+  }
+  wxGuide.onclick = closeWxGuide;
+
   $('#capture').onclick = () => {
     try {
       draw();
+      if (wechat) {
+        // WeChat WebView blocks <a download>; show data-URL preview for native long-press save/forward.
+        const dataUrl = canvas.toDataURL('image/png');
+        shareTitle.textContent = '当前 3D 画面';
+        shareMeta.textContent = '高清截图 · 长按保存或转发微信';
+        sharePreview.classList.add('snapshot');
+        sharePreview.src = dataUrl;
+        shareLinkBox.hidden = true;
+        shareTip.textContent = '长按上方图片 → 发送给微信好友或保存至相册';
+        shareTip.classList.add('wx-tip');
+        shareSave.hidden = true;
+        shareNative.hidden = true;
+        shareWx.hidden = false;
+        shareOpen = true;
+        shareModal.classList.add('open');
+        shareModal.setAttribute('aria-hidden', 'false');
+        return;
+      }
       canvas.toBlob((blob) => {
         if (!blob) return notice('保存失败，请重试');
         const url = URL.createObjectURL(blob),
@@ -498,24 +566,6 @@ function start() {
       notice('当前浏览器无法保存，请更换浏览器重试');
     }
   };
-  // Share poster modal (4 distinct IP character cards + scannable QR code).
-  const shareModal = $('#share-modal'),
-    sharePreview = $('#share-preview'),
-    shareMeta = $('#share-meta'),
-    shareLinkBox = $('#share-link-box'),
-    shareUrlInput = $('#share-url'),
-    shareApply = $('#share-apply'),
-    shareNext = $('#share-next'),
-    shareSave = $('#share-save'),
-    shareNative = $('#share-native'),
-    shareClose = $('#share-close');
-  let shareOpen = false,
-    nextShareStyle = 0,
-    currentShareStyle = 0,
-    shareUrl = getInitialShareUrl(),
-    shareBlob = null,
-    shareBlobUrl = '',
-    shareStyleObj = POSTER_STYLES[0];
 
   function captureCutout(style, capW, capH, onReady) {
     const savedPos = camera.position.clone(),
@@ -566,7 +616,23 @@ function start() {
         captureCutout
       });
       shareStyleObj = style;
+      shareTitle.textContent = '分享 IP 海报';
       shareMeta.textContent = `${style.code} / 0${POSTER_STYLES.length} · ${style.name}`;
+      sharePreview.classList.remove('snapshot');
+      if (wechat) {
+        // Use data URL inside WeChat so native long-press ("发送给朋友 / 保存图片 / 识别图中二维码") works on iOS & Android.
+        sharePreview.src = poster.toDataURL('image/png');
+        shareTip.textContent = '长按上方海报 → 发送给微信好友 / 保存发朋友圈';
+        shareTip.classList.add('wx-tip');
+        shareSave.hidden = true;
+        shareNative.hidden = true;
+        shareWx.hidden = false;
+        return;
+      }
+      shareTip.textContent = '保存后可直接发微信好友或朋友圈 · 右下角支持微信扫一扫';
+      shareTip.classList.remove('wx-tip');
+      shareSave.hidden = false;
+      shareWx.hidden = true;
       poster.toBlob((blob) => {
         if (!blob) return notice('海报生成失败，请重试');
         shareBlob = blob;
@@ -603,6 +669,7 @@ function start() {
   }
 
   function closeShare() {
+    closeWxGuide();
     if (!shareOpen) return;
     shareOpen = false;
     shareModal.classList.remove('open');
@@ -639,8 +706,20 @@ function start() {
   shareNext.onclick = () => {
     const idx = nextShareStyle;
     nextShareStyle = (nextShareStyle + 1) % POSTER_STYLES.length;
+    const deployed = isPublicHttpUrl(location.href);
+    shareLinkBox.hidden = deployed;
     buildSharePoster(idx);
   };
+  shareCopy.onclick = async () => {
+    if (!isPublicHttpUrl(shareUrl) && shareUrl === 'https://github.com/') {
+      notice('请先填入你的 GitHub Pages 网址');
+      if (!shareLinkBox.hidden) shareUrlInput.focus();
+      return;
+    }
+    const ok = await copyText(shareUrl);
+    notice(ok ? '链接已复制，可直接粘贴到微信发送' : '复制失败，请手动复制地址栏链接');
+  };
+  shareWx.onclick = openWxGuide;
   shareApply.onclick = applyCustomShareUrl;
   shareUrlInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -656,7 +735,7 @@ function start() {
     document.body.append(link);
     link.click();
     link.remove();
-    notice(`已保存「${shareStyleObj.name}」海报`);
+    notice(`已保存「${shareStyleObj.name}」海报，可发微信好友/朋友圈`);
   };
   shareNative.onclick = async () => {
     if (!shareBlob) return;
@@ -674,6 +753,11 @@ function start() {
 
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      if (wxGuideOpen) {
+        closeWxGuide();
+        event.preventDefault();
+        return;
+      }
       if (shareOpen) {
         closeShare();
         event.preventDefault();
@@ -685,7 +769,7 @@ function start() {
         return;
       }
     }
-    if (shareOpen) return;
+    if (shareOpen || wxGuideOpen) return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest('input,button')) return;
     const k = event.key,
       a = controls.getAzimuthalAngle(),
